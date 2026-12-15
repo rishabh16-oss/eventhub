@@ -1,6 +1,6 @@
 # EventHub
 
-![CI](https://github.com/<your-username>/eventhub/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/rishabh16-oss/eventhub/actions/workflows/ci.yml/badge.svg)
 
 A RESTful event booking backend built with **Spring Boot**. Users browse events and book seats, organizers manage events, and admins oversee everything. The project focuses on clean layered architecture, stateless JWT security, and **safe seat booking under concurrent load**.
 
