@@ -30,4 +30,8 @@ public class Event {
     private int availableSeats;
 
     private BigDecimal price;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "organizer_id")
+    private User organizer;
 }

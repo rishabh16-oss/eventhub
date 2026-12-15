@@ -4,26 +4,39 @@ import com.rishabh.eventhub.dto.EventRequest;
 import com.rishabh.eventhub.dto.EventResponse;
 import com.rishabh.eventhub.dto.PageResponse;
 import com.rishabh.eventhub.entity.Event;
+import com.rishabh.eventhub.entity.User;
+import com.rishabh.eventhub.exception.ForbiddenException;
 import com.rishabh.eventhub.exception.InvalidRequestException;
 import com.rishabh.eventhub.exception.ResourceNotFoundException;
+import com.rishabh.eventhub.repository.BookingRepository;
 import com.rishabh.eventhub.repository.EventRepository;
+import com.rishabh.eventhub.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class EventService {
 
-    private final EventRepository eventRepository;
+    private static final Set<String> SORTABLE_FIELDS =
+            Set.of("title", "startTime", "price", "venue");
 
-    public EventResponse create(EventRequest request) {
+    private final EventRepository eventRepository;
+    private final UserRepository userRepository;
+    private final BookingRepository bookingRepository;
+
+    @Transactional
+    public EventResponse create(String email, EventRequest request) {
+        User organizer = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
         Event event = Event.builder()
                 .title(request.title())
                 .description(request.description())
@@ -32,19 +45,19 @@ public class EventService {
                 .capacity(request.capacity())
                 .availableSeats(request.capacity())
                 .price(request.price())
+                .organizer(organizer)
                 .build();
         return toResponse(eventRepository.save(event));
     }
 
-    private static final Set<String> SORTABLE_FIELDS =
-            Set.of("title", "startTime", "price", "venue");
-
+    @Transactional(readOnly = true)
     public PageResponse<EventResponse> search(String keyword, int page, int size,
                                               String sortBy, String direction) {
         if (!SORTABLE_FIELDS.contains(sortBy)) {
             throw new InvalidRequestException("Cannot sort by: " + sortBy);
         }
-        size = Math.min(size, 50); // cap the page size
+        page = Math.max(page, 0);
+        size = Math.min(Math.max(size, 1), 50);
 
         Sort sort = direction.equalsIgnoreCase("desc")
                 ? Sort.by(sortBy).descending()
@@ -66,14 +79,20 @@ public class EventService {
                 result.isLast());
     }
 
+    @Transactional(readOnly = true)
     public EventResponse getById(Long id) {
-        return toResponse(findOrThrow(id));
+        Event event = eventRepository.findById(id)
+                .orElseThrow(() -> notFound(id));
+        return toResponse(event);
     }
 
-    public EventResponse update(Long id, EventRequest request) {
-        Event event = findOrThrow(id);
-        int booked = event.getCapacity() - event.getAvailableSeats();
+    @Transactional
+    public EventResponse update(Long id, EventRequest request, String email, boolean isAdmin) {
+        Event event = eventRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> notFound(id));
+        checkCanModify(event, email, isAdmin);
 
+        int booked = event.getCapacity() - event.getAvailableSeats();
         if (request.capacity() < booked) {
             throw new InvalidRequestException(
                     "Capacity cannot be less than already booked seats (" + booked + ")");
@@ -89,17 +108,36 @@ public class EventService {
         return toResponse(eventRepository.save(event));
     }
 
-    public void delete(Long id) {
-        eventRepository.delete(findOrThrow(id));
+    @Transactional
+    public void delete(Long id, String email, boolean isAdmin) {
+        Event event = eventRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> notFound(id));
+        checkCanModify(event, email, isAdmin);
+
+        if (bookingRepository.existsByEventId(id)) {
+            throw new InvalidRequestException("Cannot delete an event that has bookings");
+        }
+        eventRepository.delete(event);
     }
 
-    private Event findOrThrow(Long id) {
-        return eventRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Event not found with id " + id));
+    private void checkCanModify(Event event, String email, boolean isAdmin) {
+        if (isAdmin) {
+            return;
+        }
+        User organizer = event.getOrganizer();
+        if (organizer == null || !organizer.getEmail().equals(email)) {
+            throw new ForbiddenException("You can only modify your own events");
+        }
+    }
+
+    private ResourceNotFoundException notFound(Long id) {
+        return new ResourceNotFoundException("Event not found with id " + id);
     }
 
     private EventResponse toResponse(Event e) {
+        Long organizerId = e.getOrganizer() == null ? null : e.getOrganizer().getId();
         return new EventResponse(e.getId(), e.getTitle(), e.getDescription(), e.getVenue(),
-                e.getStartTime(), e.getCapacity(), e.getAvailableSeats(), e.getPrice());
+                e.getStartTime(), e.getCapacity(), e.getAvailableSeats(), e.getPrice(),
+                organizerId);
     }
 }

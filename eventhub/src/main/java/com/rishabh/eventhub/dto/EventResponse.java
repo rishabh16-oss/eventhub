@@ -11,5 +11,6 @@ public record EventResponse(
         LocalDateTime startTime,
         int capacity,
         int availableSeats,
-        BigDecimal price
+        BigDecimal price,
+        Long organizerId
 ) {}

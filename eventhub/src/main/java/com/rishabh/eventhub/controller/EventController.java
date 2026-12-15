@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.Authentication;
 
 import java.util.List;
 
@@ -20,8 +21,28 @@ public class EventController {
     private final EventService eventService;
 
     @PostMapping
-    public ResponseEntity<EventResponse> create(@Valid @RequestBody EventRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(eventService.create(request));
+    public ResponseEntity<EventResponse> create(@Valid @RequestBody EventRequest request,
+                                                Authentication authentication) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(eventService.create(authentication.getName(), request));
+    }
+
+    @PutMapping("/{id}")
+    public EventResponse update(@PathVariable Long id,
+                                @Valid @RequestBody EventRequest request,
+                                Authentication authentication) {
+        return eventService.update(id, request, authentication.getName(), isAdmin(authentication));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id, Authentication authentication) {
+        eventService.delete(id, authentication.getName(), isAdmin(authentication));
+        return ResponseEntity.noContent().build();
+    }
+
+    private boolean isAdmin(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
     }
 
     @GetMapping
@@ -34,19 +55,11 @@ public class EventController {
         return eventService.search(keyword, page, size, sortBy, direction);
     }
 
+
     @GetMapping("/{id}")
     public EventResponse getById(@PathVariable Long id) {
         return eventService.getById(id);
     }
 
-    @PutMapping("/{id}")
-    public EventResponse update(@PathVariable Long id, @Valid @RequestBody EventRequest request) {
-        return eventService.update(id, request);
-    }
 
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        eventService.delete(id);
-        return ResponseEntity.noContent().build();
-    }
 }
