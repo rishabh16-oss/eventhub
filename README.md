@@ -1,5 +1,7 @@
 # EventHub
 
+![CI](https://github.com/<your-username>/eventhub/actions/workflows/ci.yml/badge.svg)
+
 A RESTful event booking backend built with **Spring Boot**. Users browse events and book seats, organizers manage events, and admins oversee everything. The project focuses on clean layered architecture, stateless JWT security, and **safe seat booking under concurrent load**.
 
 ## Features
@@ -76,6 +78,9 @@ A default admin is created on startup for local development only:
 The H2 console is available at `/h2-console` (JDBC URL: `jdbc:h2:mem:eventhubdb`). Data is in-memory and resets on every restart.
 
 ## API Overview
+## API Documentation
+
+Interactive Swagger UI is available at `http://localhost:8080/swagger-ui.html` when the app is running. Log in via `POST /api/auth/login`, click **Authorize**, and paste the token to try protected endpoints.
 
 ### Authentication
 
@@ -213,7 +218,7 @@ Alternatives considered:
 - [x] Overbooking prevention with a concurrency test
 - [x] Admin endpoint to promote users to `ORGANIZER`
 - [x] Unit tests (Mockito) and controller tests (`@WebMvcTest`)
-- [ ] Swagger / OpenAPI documentation
+- [x] Swagger / OpenAPI documentation
 - [ ] PostgreSQL/MySQL with dev and prod profiles
 - [x] Docker and docker-compose
 - [x] Event ownership (organizers manage only their own events)
